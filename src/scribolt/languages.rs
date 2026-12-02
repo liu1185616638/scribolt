@@ -387,6 +387,11 @@ pub fn detect_language(path_or_name: &str, content: &str) -> SupportedLanguage {
     }
 
     let trimmed = content.trim_start();
+    if trimmed.is_empty() {
+        return SupportedLanguage::Plain;
+    }
+
+    // 1. JSON (strict object or array)
     if (trimmed.starts_with('{') && trimmed.trim_end().ends_with('}'))
         || (trimmed.starts_with('[') && trimmed.trim_end().ends_with(']'))
     {
@@ -394,14 +399,165 @@ pub fn detect_language(path_or_name: &str, content: &str) -> SupportedLanguage {
             return SupportedLanguage::Json;
         }
     }
-    if trimmed.starts_with("<?xml") {
+
+    // 2. XML / SVG / HTML / Diff
+    let lower_head = trimmed
+        .chars()
+        .take(256)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if lower_head.starts_with("<?xml") {
+        if lower_head.contains("<svg") {
+            return SupportedLanguage::Svg;
+        }
         return SupportedLanguage::Xml;
     }
-    if trimmed.starts_with("<!DOCTYPE html") || trimmed.starts_with("<html") {
+    if lower_head.starts_with("<svg") {
+        return SupportedLanguage::Svg;
+    }
+    if lower_head.starts_with("<!doctype html") || lower_head.starts_with("<html") {
         return SupportedLanguage::Html;
     }
     if trimmed.starts_with("diff --git") || trimmed.starts_with("--- a/") {
         return SupportedLanguage::Diff;
+    }
+
+    // 3. Sample first 40 non-empty lines for structured format / language heuristics
+    let sample_lines: Vec<&str> = content
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .take(40)
+        .collect();
+    if sample_lines.is_empty() {
+        return SupportedLanguage::Plain;
+    }
+
+    // Log files: repeated timestamped / severity lines
+    let log_hits = sample_lines
+        .iter()
+        .filter(|l| {
+            let has_level = l.contains(" INFO ")
+                || l.contains(" WARN ")
+                || l.contains(" ERROR ")
+                || l.contains(" DEBUG ")
+                || l.contains("[INFO]")
+                || l.contains("[WARN]")
+                || l.contains("[ERROR]");
+            let starts_ts = l.len() >= 19
+                && l.as_bytes()[0].is_ascii_digit()
+                && l.as_bytes()[4] == b'-'
+                && l.as_bytes()[7] == b'-';
+            has_level || starts_ts
+        })
+        .count();
+    if log_hits >= 2 && log_hits * 2 >= sample_lines.len().min(6) {
+        return SupportedLanguage::Log;
+    }
+
+    // SQL statements
+    let upper_first = sample_lines[0].to_ascii_uppercase();
+    if upper_first.starts_with("SELECT ")
+        || upper_first.starts_with("CREATE TABLE")
+        || upper_first.starts_with("INSERT INTO")
+        || upper_first.starts_with("ALTER TABLE")
+        || upper_first.starts_with("WITH ")
+    {
+        return SupportedLanguage::Sql;
+    }
+
+    // Rust / Go / Python / TS/JS signatures
+    if sample_lines.iter().any(|l| {
+        l.starts_with("fn main(")
+            || l.starts_with("pub fn ")
+            || l.starts_with("use std::")
+            || l.starts_with("#[derive(")
+    }) {
+        return SupportedLanguage::Rust;
+    }
+    if sample_lines
+        .iter()
+        .any(|l| l.starts_with("package main") || l.starts_with("func main("))
+    {
+        return SupportedLanguage::Go;
+    }
+    if sample_lines.iter().any(|l| {
+        (l.starts_with("def ") && l.ends_with(':'))
+            || l.starts_with("from ") && l.contains(" import ")
+            || *l == "if __name__ == \"__main__\":"
+    }) {
+        return SupportedLanguage::Python;
+    }
+    if sample_lines.iter().any(|l| {
+        l.starts_with("export interface ")
+            || l.starts_with("interface ") && l.ends_with('{')
+            || l.starts_with("export type ")
+    }) {
+        return SupportedLanguage::TypeScript;
+    }
+
+    // Markdown: headings + lists / fences / links
+    let md_signals = sample_lines
+        .iter()
+        .filter(|l| {
+            l.starts_with("# ")
+                || l.starts_with("## ")
+                || l.starts_with("### ")
+                || l.starts_with("```")
+                || l.starts_with("- [ ] ")
+                || l.starts_with("- [x] ")
+                || (l.contains("](") && l.contains('['))
+        })
+        .count();
+    if md_signals >= 2 {
+        return SupportedLanguage::Markdown;
+    }
+
+    // TOML / INI (`[section]` + `key = value`)
+    let has_section = sample_lines
+        .iter()
+        .any(|l| l.starts_with('[') && l.ends_with(']') && l.len() > 2 && !l.contains(' '));
+    let kv_eq_hits = sample_lines
+        .iter()
+        .filter(|l| {
+            !l.starts_with('#')
+                && !l.starts_with(';')
+                && l.split_once('=').is_some_and(|(k, _)| {
+                    let kt = k.trim();
+                    !kt.is_empty()
+                        && kt
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+                })
+        })
+        .count();
+    if has_section && kv_eq_hits >= 1 {
+        let has_toml_syntax = sample_lines
+            .iter()
+            .any(|l| l.contains(" = \"") || l.contains(" = [") || l.starts_with("[["));
+        return if has_toml_syntax {
+            SupportedLanguage::Toml
+        } else {
+            SupportedLanguage::Ini
+        };
+    }
+
+    // YAML (`---` or multiple `key: value` lines)
+    let yaml_hits = sample_lines
+        .iter()
+        .filter(|l| {
+            !l.starts_with('#')
+                && l.split_once(": ").is_some_and(|(k, _)| {
+                    let kt = k.trim().trim_start_matches("- ");
+                    !kt.is_empty()
+                        && kt
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+                })
+        })
+        .count();
+    if (sample_lines[0] == "---" && yaml_hits >= 1) || (yaml_hits >= 3 && yaml_hits * 2 >= sample_lines.len()) {
+        return SupportedLanguage::Yaml;
     }
 
     SupportedLanguage::Plain
@@ -435,6 +591,37 @@ mod tests {
         assert_eq!(
             detect_language("Untitled", "plain text here"),
             SupportedLanguage::Plain
+        );
+    }
+
+    #[test]
+    fn detects_rich_content_signatures_without_extension() {
+        assert_eq!(
+            detect_language("notes", "# 标题\n\n- [x] 任务完成\n详见 [文档](https://example.com)"),
+            SupportedLanguage::Markdown
+        );
+        assert_eq!(
+            detect_language("query", "SELECT id, name FROM users WHERE active = 1;"),
+            SupportedLanguage::Sql
+        );
+        assert_eq!(
+            detect_language("config", "[package]\nname = \"scribolt\"\nversion = \"0.1.0\""),
+            SupportedLanguage::Toml
+        );
+        assert_eq!(
+            detect_language("deploy", "name: scribolt\nversion: 0.1.0\nenv: prod\n"),
+            SupportedLanguage::Yaml
+        );
+        assert_eq!(
+            detect_language(
+                "app",
+                "2026-12-02 14:00:01 INFO server started\n2026-12-02 14:00:05 ERROR timeout\n"
+            ),
+            SupportedLanguage::Log
+        );
+        assert_eq!(
+            detect_language("snippet", "use std::path::Path;\nfn main() {}\n"),
+            SupportedLanguage::Rust
         );
     }
 }
