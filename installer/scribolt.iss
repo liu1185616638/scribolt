@@ -3,7 +3,7 @@
 
 #define MyAppName "闪墨 (Scribolt)"
 #define MyAppShortName "Scribolt"
-#define MyAppVersion "0.1.2"
+#define MyAppVersion "0.1.3"
 #define MyAppPublisher "Scribolt"
 #define MyAppExeName "scribolt.exe"
 #define MyAppProgId "Scribolt.Document"

@@ -3,15 +3,15 @@
 
 use crate::scribolt::i18n::tr;
 use crate::scribolt::languages::SupportedLanguage;
-use crate::scribolt::settings::AppearanceMode;
+use crate::scribolt::ui::themes::ThemePreview;
 use gpui_kit::component::{
     ActiveTheme, IndexPath, WindowExt,
     command::{Command, CommandGroup, CommandItem, CommandState},
     h_flex,
 };
 use gpui_kit::{
-    App, AppContext, Context, Entity, EventEmitter, Focusable, ParentElement, Styled, Window, div,
-    px,
+    App, AppContext, Context, Entity, EventEmitter, Focusable, Hsla, ParentElement, Styled, Window,
+    div, px,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -66,7 +66,19 @@ impl EventEmitter<CommandPaletteEvent> for CommandPalette {}
 struct PaletteEntry {
     label: String,
     shortcut: Option<&'static str>,
+    swatch: Option<(Hsla, Hsla, Hsla)>,
     action: PaletteAction,
+}
+
+impl PaletteEntry {
+    fn new(label: impl Into<String>, shortcut: Option<&'static str>, action: PaletteAction) -> Self {
+        Self {
+            label: label.into(),
+            shortcut,
+            swatch: None,
+            action,
+        }
+    }
 }
 
 pub struct CommandPalette {
@@ -93,136 +105,44 @@ impl CommandPalette {
             (
                 s.pal_group_ai.to_string(),
                 vec![
-                    PaletteEntry {
-                        label: s.pal_cmd_ai_panel.into(),
-                        shortcut: Some("Ctrl+K"),
-                        action: PaletteAction::ToggleAiPanel,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_ai_config.into(),
-                        shortcut: Some("Ctrl+,"),
-                        action: PaletteAction::OpenSettings,
-                    },
+                    PaletteEntry::new(s.pal_cmd_ai_panel, Some("Ctrl+K"), PaletteAction::ToggleAiPanel),
+                    PaletteEntry::new(s.pal_cmd_ai_config, Some("Ctrl+,"), PaletteAction::OpenSettings),
                 ],
             ),
             (
                 s.pal_group_file.to_string(),
                 vec![
-                    PaletteEntry {
-                        label: s.pal_cmd_new_tab.into(),
-                        shortcut: Some("Ctrl+N"),
-                        action: PaletteAction::NewTab,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_open_file.into(),
-                        shortcut: Some("Ctrl+O"),
-                        action: PaletteAction::OpenFile,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_save.into(),
-                        shortcut: Some("Ctrl+S"),
-                        action: PaletteAction::SaveFile,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_save_as.into(),
-                        shortcut: Some("Ctrl+Shift+S"),
-                        action: PaletteAction::SaveFileAs,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_close_tab.into(),
-                        shortcut: Some("Ctrl+W"),
-                        action: PaletteAction::CloseTab,
-                    },
+                    PaletteEntry::new(s.pal_cmd_new_tab, Some("Ctrl+N"), PaletteAction::NewTab),
+                    PaletteEntry::new(s.pal_cmd_open_file, Some("Ctrl+O"), PaletteAction::OpenFile),
+                    PaletteEntry::new(s.pal_cmd_save, Some("Ctrl+S"), PaletteAction::SaveFile),
+                    PaletteEntry::new(s.pal_cmd_save_as, Some("Ctrl+Shift+S"), PaletteAction::SaveFileAs),
+                    PaletteEntry::new(s.pal_cmd_close_tab, Some("Ctrl+W"), PaletteAction::CloseTab),
                 ],
             ),
             (
                 s.pal_group_edit.to_string(),
                 vec![
-                    PaletteEntry {
-                        label: s.pal_cmd_find_replace.into(),
-                        shortcut: Some("Ctrl+F"),
-                        action: PaletteAction::FindInFile,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_jump_line.into(),
-                        shortcut: Some("Ctrl+G"),
-                        action: PaletteAction::JumpToLine,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_format_doc.into(),
-                        shortcut: Some("Shift+Alt+F"),
-                        action: PaletteAction::FormatDocument,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_format_json.into(),
-                        shortcut: None,
-                        action: PaletteAction::FormatJson,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_minify_json.into(),
-                        shortcut: None,
-                        action: PaletteAction::MinifyJson,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_trim_ws.into(),
-                        shortcut: None,
-                        action: PaletteAction::TrimWhitespace,
-                    },
+                    PaletteEntry::new(s.pal_cmd_find_replace, Some("Ctrl+F"), PaletteAction::FindInFile),
+                    PaletteEntry::new(s.pal_cmd_jump_line, Some("Ctrl+G"), PaletteAction::JumpToLine),
+                    PaletteEntry::new(s.pal_cmd_format_doc, Some("Shift+Alt+F"), PaletteAction::FormatDocument),
+                    PaletteEntry::new(s.pal_cmd_format_json, None, PaletteAction::FormatJson),
+                    PaletteEntry::new(s.pal_cmd_minify_json, None, PaletteAction::MinifyJson),
+                    PaletteEntry::new(s.pal_cmd_trim_ws, None, PaletteAction::TrimWhitespace),
                 ],
             ),
             (
                 s.pal_group_view.to_string(),
                 vec![
-                    PaletteEntry {
-                        label: s.pal_cmd_change_lang.into(),
-                        shortcut: None,
-                        action: PaletteAction::OpenLanguagePicker,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_toggle_theme_mode.into(),
-                        shortcut: Some("Ctrl+Shift+T"),
-                        action: PaletteAction::ToggleThemeMode,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_select_theme.into(),
-                        shortcut: None,
-                        action: PaletteAction::OpenThemePicker,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_switch_ui_lang.into(),
-                        shortcut: None,
-                        action: PaletteAction::SwitchUiLanguage,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_toggle_md.into(),
-                        shortcut: Some("Ctrl+Shift+M"),
-                        action: PaletteAction::ToggleMarkdownPreview,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_toggle_csv.into(),
-                        shortcut: None,
-                        action: PaletteAction::ToggleCsvView,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_toggle_tail.into(),
-                        shortcut: None,
-                        action: PaletteAction::ToggleLogTail,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_toggle_wrap.into(),
-                        shortcut: None,
-                        action: PaletteAction::ToggleSoftWrap,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_check_updates.into(),
-                        shortcut: None,
-                        action: PaletteAction::CheckForUpdates,
-                    },
-                    PaletteEntry {
-                        label: s.pal_cmd_about.into(),
-                        shortcut: None,
-                        action: PaletteAction::ShowAbout,
-                    },
+                    PaletteEntry::new(s.pal_cmd_change_lang, None, PaletteAction::OpenLanguagePicker),
+                    PaletteEntry::new(s.pal_cmd_toggle_theme_mode, Some("Ctrl+Shift+T"), PaletteAction::ToggleThemeMode),
+                    PaletteEntry::new(s.pal_cmd_select_theme, None, PaletteAction::OpenThemePicker),
+                    PaletteEntry::new(s.pal_cmd_switch_ui_lang, None, PaletteAction::SwitchUiLanguage),
+                    PaletteEntry::new(s.pal_cmd_toggle_md, Some("Ctrl+Shift+M"), PaletteAction::ToggleMarkdownPreview),
+                    PaletteEntry::new(s.pal_cmd_toggle_csv, None, PaletteAction::ToggleCsvView),
+                    PaletteEntry::new(s.pal_cmd_toggle_tail, None, PaletteAction::ToggleLogTail),
+                    PaletteEntry::new(s.pal_cmd_toggle_wrap, None, PaletteAction::ToggleSoftWrap),
+                    PaletteEntry::new(s.pal_cmd_check_updates, None, PaletteAction::CheckForUpdates),
+                    PaletteEntry::new(s.pal_cmd_about, None, PaletteAction::ShowAbout),
                 ],
             ),
         ];
@@ -233,11 +153,7 @@ impl CommandPalette {
         self.mode = PaletteMode::Languages;
         let items = SupportedLanguage::ALL
             .iter()
-            .map(|&lang| PaletteEntry {
-                label: lang.display_name().to_string(),
-                shortcut: None,
-                action: PaletteAction::SelectLanguage(lang),
-            })
+            .map(|&lang| PaletteEntry::new(lang.display_name(), None, PaletteAction::SelectLanguage(lang)))
             .collect();
         self.groups = vec![(tr().pal_group_select_language.to_string(), items)];
         self.show_dialog(window, cx);
@@ -245,28 +161,46 @@ impl CommandPalette {
 
     pub fn open_themes(
         &mut self,
-        themes: Vec<(String, AppearanceMode)>,
+        themes: Vec<ThemePreview>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let s = tr();
         self.mode = PaletteMode::Themes;
-        let items = themes
-            .into_iter()
-            .map(|(name, mode)| {
-                let tag = if mode.is_dark() {
-                    s.theme_tag_dark
-                } else {
-                    s.theme_tag_light
-                };
-                PaletteEntry {
-                    label: name.clone(),
-                    shortcut: Some(tag),
-                    action: PaletteAction::SelectTheme(name),
-                }
-            })
-            .collect();
-        self.groups = vec![(s.pal_group_select_theme.to_string(), items)];
+        let mut dark_items = Vec::new();
+        let mut light_items = Vec::new();
+        for theme in themes {
+            let tag = if theme.mode.is_dark() {
+                s.theme_tag_dark
+            } else {
+                s.theme_tag_light
+            };
+            let entry = PaletteEntry {
+                label: theme.name.clone(),
+                shortcut: Some(tag),
+                swatch: Some((theme.background, theme.primary, theme.foreground)),
+                action: PaletteAction::SelectTheme(theme.name),
+            };
+            if theme.mode.is_dark() {
+                dark_items.push(entry);
+            } else {
+                light_items.push(entry);
+            }
+        }
+        let mut groups = Vec::new();
+        if !dark_items.is_empty() {
+            groups.push((
+                format!("{} · {} ({})", s.pal_group_select_theme, s.theme_tag_dark, dark_items.len()),
+                dark_items,
+            ));
+        }
+        if !light_items.is_empty() {
+            groups.push((
+                format!("{} · {} ({})", s.pal_group_select_theme, s.theme_tag_light, light_items.len()),
+                light_items,
+            ));
+        }
+        self.groups = groups;
         self.show_dialog(window, cx);
     }
 
@@ -351,15 +285,47 @@ fn build_command_element(palette: &Entity<CommandPalette>, cx: &mut App) -> Comm
                 |group, entry| {
                     let label = entry.label.clone();
                     let shortcut = entry.shortcut;
+                    let swatch = entry.swatch;
                     let item = CommandItem::new()
                         .label(entry.label)
                         .child(move |_window: &mut Window, cx: &mut App| {
                             let muted = cx.theme().muted_foreground;
+                            let border = cx.theme().border;
                             h_flex()
                                 .w_full()
                                 .justify_between()
                                 .items_center()
-                                .child(div().text_sm().child(label.clone()))
+                                .child(
+                                    h_flex()
+                                        .items_center()
+                                        .gap_2()
+                                        .children(swatch.map(|(bg, primary, fg)| {
+                                            h_flex()
+                                                .items_center()
+                                                .gap(px(2.5))
+                                                .child(
+                                                    div()
+                                                        .size(px(11.0))
+                                                        .rounded_full()
+                                                        .bg(bg)
+                                                        .border_1()
+                                                        .border_color(border),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .size(px(9.0))
+                                                        .rounded_full()
+                                                        .bg(primary),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .size(px(8.0))
+                                                        .rounded_full()
+                                                        .bg(fg),
+                                                )
+                                        }))
+                                        .child(div().text_sm().child(label.clone())),
+                                )
                                 .children(shortcut.map(|sc| {
                                     div().text_xs().text_color(muted).child(sc)
                                 }))

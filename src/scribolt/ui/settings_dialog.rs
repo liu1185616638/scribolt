@@ -5,7 +5,9 @@
 use crate::scribolt::ai::AiProviderKind;
 use crate::scribolt::i18n::strings_for;
 use crate::scribolt::settings::{AppearanceMode, Settings};
-use crate::scribolt::ui::themes::{apply_appearance_mode, apply_theme_by_name};
+use crate::scribolt::ui::themes::{
+    ThemePreview, apply_appearance_mode, apply_theme_by_name, available_theme_previews_for_mode,
+};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme, Icon, IndexPath, Sizable, StyledExt, WindowExt,
@@ -15,24 +17,13 @@ use gpui_kit::component::{
     select::{Select, SelectState},
     v_flex,
 };
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    App, AppContext, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
+    App, AppContext, Entity, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, px,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
-
-const CURATED_DARK_THEMES: &[&str] = &[
-    "Tokyo Night",
-    "Catppuccin Mocha",
-    "Everforest Dark",
-    "Solarized Dark",
-];
-
-const CURATED_LIGHT_THEMES: &[&str] = &[
-    "Catppuccin Latte",
-    "Everforest Light",
-    "Solarized Light",
-];
 
 /// Open the Settings modal dialog and invoke `on_save` when the user confirms.
 pub fn open_settings_dialog(
@@ -107,10 +98,14 @@ pub fn open_settings_dialog(
 
         dialog
             .title(initial_strings.settings_title)
-            .w(px(600.0))
+            .w(px(640.0))
             .content(move |content, _window, cx| {
+                let fg = cx.theme().foreground;
                 let muted = cx.theme().muted_foreground;
                 let border = cx.theme().border;
+                let primary = cx.theme().primary;
+                let secondary_bg = cx.theme().secondary;
+                let secondary_hover = cx.theme().secondary_hover;
                 let active_locale = *locale_state.borrow();
                 let s = strings_for(active_locale);
                 let active_appearance = *appearance_state.borrow();
@@ -161,36 +156,90 @@ pub fn open_settings_dialog(
                     })
                 };
 
-                // Curated theme chips matching current Dark/Light mode
-                let curated_list = if active_appearance.is_dark() {
-                    CURATED_DARK_THEMES
-                } else {
-                    CURATED_LIGHT_THEMES
-                };
-                let theme_chips: Vec<_> = curated_list
-                    .iter()
+                // Dynamic theme preset chips with color swatches for current Dark/Light mode
+                let theme_previews: Vec<ThemePreview> =
+                    available_theme_previews_for_mode(active_appearance, cx);
+                let theme_count = theme_previews.len();
+                let theme_chips: Vec<_> = theme_previews
+                    .into_iter()
                     .enumerate()
-                    .map(|(i, &name)| {
+                    .map(|(i, preview)| {
                         let app_st = appearance_state.clone();
                         let th_st = theme_state.clone();
                         let dk_st = dark_theme_state.clone();
                         let lt_st = light_theme_state.clone();
-                        let selected = active_theme_name == name;
-                        let btn = Button::new(SharedString::from(format!("theme-chip-{i}")))
-                            .label(name)
-                            .xsmall();
-                        let btn = if selected { btn.primary() } else { btn.ghost() };
-                        btn.on_click(move |_, _, cx| {
-                            if let Some(mode) = apply_theme_by_name(name, cx) {
-                                *app_st.borrow_mut() = mode;
-                                *th_st.borrow_mut() = name.to_string();
-                                if mode.is_dark() {
-                                    *dk_st.borrow_mut() = name.to_string();
+                        let selected = active_theme_name == preview.name;
+                        let click_name = preview.name.clone();
+                        let chip_bg = if selected {
+                            primary.opacity(0.16)
+                        } else {
+                            secondary_bg.opacity(0.55)
+                        };
+                        let chip_border = if selected { primary } else { border };
+                        let chip_fg = if selected { fg } else { fg.opacity(0.9) };
+
+                        h_flex()
+                            .id(SharedString::from(format!("theme-chip-{i}")))
+                            .items_center()
+                            .gap_1p5()
+                            .px_2()
+                            .py_1()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(chip_border)
+                            .bg(chip_bg)
+                            .cursor_pointer()
+                            .hover(move |el| {
+                                if selected {
+                                    el.bg(primary.opacity(0.22))
                                 } else {
-                                    *lt_st.borrow_mut() = name.to_string();
+                                    el.bg(secondary_hover)
                                 }
-                            }
-                        })
+                            })
+                            .on_click(move |_, _, cx| {
+                                if let Some(mode) = apply_theme_by_name(&click_name, cx) {
+                                    *app_st.borrow_mut() = mode;
+                                    *th_st.borrow_mut() = click_name.clone();
+                                    if mode.is_dark() {
+                                        *dk_st.borrow_mut() = click_name.clone();
+                                    } else {
+                                        *lt_st.borrow_mut() = click_name.clone();
+                                    }
+                                }
+                            })
+                            .child(
+                                h_flex()
+                                    .items_center()
+                                    .gap(px(2.0))
+                                    .flex_shrink_0()
+                                    .child(
+                                        div()
+                                            .size(px(10.0))
+                                            .rounded_full()
+                                            .bg(preview.background)
+                                            .border_1()
+                                            .border_color(border),
+                                    )
+                                    .child(
+                                        div()
+                                            .size(px(8.0))
+                                            .rounded_full()
+                                            .bg(preview.primary),
+                                    )
+                                    .child(
+                                        div()
+                                            .size(px(7.0))
+                                            .rounded_full()
+                                            .bg(preview.foreground),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(chip_fg)
+                                    .when(selected, |el| el.font_semibold())
+                                    .child(preview.name),
+                            )
                     })
                     .collect();
 
@@ -263,14 +312,40 @@ pub fn open_settings_dialog(
                         .child(
                             v_flex()
                                 .w_full()
-                                .gap_1()
+                                .gap_1p5()
+                                .child(
+                                    h_flex()
+                                        .w_full()
+                                        .items_center()
+                                        .justify_between()
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(muted)
+                                                .child(s.settings_theme_preset),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(muted)
+                                                .child(format!("{theme_count}")),
+                                        ),
+                                )
                                 .child(
                                     div()
-                                        .text_xs()
-                                        .text_color(muted)
-                                        .child(s.settings_theme_preset),
-                                )
-                                .child(h_flex().w_full().flex_wrap().gap_1().children(theme_chips)),
+                                        .id("settings-theme-presets-scroll")
+                                        .w_full()
+                                        .max_h(px(148.0))
+                                        .overflow_y_scroll()
+                                        .pr_1()
+                                        .child(
+                                            h_flex()
+                                                .w_full()
+                                                .flex_wrap()
+                                                .gap_1p5()
+                                                .children(theme_chips),
+                                        ),
+                                ),
                         )
                         .child(div().w_full().h(px(1.0)).bg(border))
                         // Section: AI Model Configuration

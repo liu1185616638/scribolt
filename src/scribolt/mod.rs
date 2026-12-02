@@ -43,7 +43,7 @@ use crate::scribolt::ui::tab::{
 };
 use crate::scribolt::ui::tab_bar::{TabBar, TabBarEvent, TabSummary};
 use crate::scribolt::ui::themes::{
-    apply_appearance_mode, apply_theme_by_name, available_themes_with_mode,
+    apply_appearance_mode, apply_theme_by_name, available_theme_previews,
 };
 use crate::scribolt::updater::{
     CURRENT_VERSION, GITHUB_REPO_URL, ReleaseAsset, ReleaseInfo, UpdateCheckResult,
@@ -1222,7 +1222,7 @@ impl Scribolt {
     }
 
     fn open_theme_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let themes = available_themes_with_mode(cx);
+        let themes = available_theme_previews(cx);
         self.command_palette
             .update(cx, |p, cx| p.open_themes(themes, window, cx));
     }
