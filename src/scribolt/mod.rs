@@ -12,7 +12,8 @@ pub mod ui;
 pub mod updater;
 
 use crate::scribolt::files::formatter::{
-    format_json_minify, format_json_pretty, trim_trailing_whitespace,
+    can_format_language, format_document, format_json_minify, format_json_pretty,
+    trim_trailing_whitespace,
 };
 use crate::scribolt::files::io::{read_appended_tail, read_file_from_disk, save_text_to_disk};
 use crate::scribolt::files::rich_doc::{
@@ -24,7 +25,7 @@ use crate::scribolt::languages::SupportedLanguage;
 use crate::scribolt::session::{SavedTab, SessionSnapshot};
 use crate::scribolt::settings::{AppearanceMode, Settings};
 use crate::scribolt::ui::actions::{
-    CheckForUpdates, CloseTab, FindAndReplace, FindInFile, FormatJson, JumpToLine,
+    CheckForUpdates, CloseTab, FindAndReplace, FindInFile, FormatDocument, FormatJson, JumpToLine,
     KEY_CONTEXT_SCRIBOLT, MinifyJson, NewTab, NextTab, OpenFile, OpenSettings, OpenThemePicker,
     PreviousTab, QuitApp, RevealInFileManager, SaveFile, SaveFileAs, ShowAbout, SwitchUiLanguage,
     ToggleAiPanel, ToggleCommandPalette, ToggleCsvView, ToggleLogTail, ToggleMarkdownPreview,
@@ -1009,6 +1010,28 @@ impl Scribolt {
         }
     }
 
+    fn format_active_document(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(tab) = self.active_tab() else {
+            return;
+        };
+        // Never format binary / rich documents (PPTX, XLSX, DOCX, DOC, PDF, Images) or read-only buffers
+        if tab.rich.is_some() || tab.is_locked() {
+            return;
+        }
+        let lang = tab.language;
+        let current = tab.content.read(cx).text().to_string();
+        if !can_format_language(lang, &current) {
+            return;
+        }
+        let tab_size = self.settings.editor.tab_size;
+        self.apply_document_transform(
+            tr().menu_format_doc,
+            move |text| format_document(lang, text, tab_size),
+            window,
+            cx,
+        );
+    }
+
     fn toggle_ai_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.ai_panel_visible = !self.ai_panel_visible;
         if self.ai_panel_visible {
@@ -1060,6 +1083,20 @@ impl Scribolt {
         let editor_focus = tab.content.focus_handle(cx);
         let has_file = tab.path.is_some();
         let editable = !tab.is_locked();
+        let is_rich = tab.rich.is_some();
+        let lang = tab.language;
+        let can_format = !is_rich && editable && {
+            let sample = tab.content.read(cx).text().to_string();
+            can_format_language(lang, &sample)
+        };
+        let is_json_format = can_format
+            && (lang == SupportedLanguage::Json
+                || (lang == SupportedLanguage::Plain && {
+                    let text = tab.content.read(cx).text().to_string();
+                    let t = text.trim();
+                    (t.starts_with('{') && t.ends_with('}'))
+                        || (t.starts_with('[') && t.ends_with(']'))
+                }));
         let position = event.position;
         let s = tr();
 
@@ -1074,7 +1111,18 @@ impl Scribolt {
                 .menu_with_enable(s.menu_cut, Box::new(gpui_kit::component::input::Cut), editable)
                 .menu(s.menu_copy, Box::new(gpui_kit::component::input::Copy))
                 .menu_with_enable(s.menu_paste, Box::new(gpui_kit::component::input::Paste), editable)
-                .menu(s.ctx_select_all, Box::new(gpui_kit::component::input::SelectAll))
+                .menu(s.ctx_select_all, Box::new(gpui_kit::component::input::SelectAll));
+
+            if can_format {
+                menu = menu
+                    .separator()
+                    .menu(s.ctx_format_doc, Box::new(FormatDocument));
+                if is_json_format {
+                    menu = menu.menu(s.menu_minify_json, Box::new(MinifyJson));
+                }
+            }
+
+            menu = menu
                 .separator()
                 .menu(s.menu_find, Box::new(FindInFile))
                 .menu(s.menu_find_replace, Box::new(FindAndReplace));
@@ -1737,6 +1785,7 @@ impl Scribolt {
             PaletteAction::ToggleCsvView => self.toggle_csv_view(window, cx),
             PaletteAction::ToggleLogTail => self.toggle_log_tail(window, cx),
             PaletteAction::ToggleSoftWrap => self.toggle_soft_wrap(window, cx),
+            PaletteAction::FormatDocument => self.format_active_document(window, cx),
             PaletteAction::FormatJson => {
                 self.apply_document_transform(tr().menu_format_json, format_json_pretty, window, cx);
             }
@@ -2499,6 +2548,7 @@ impl Render for Scribolt {
             .on_action(cx.listener(|this, _: &ToggleCsvView, window, cx| this.toggle_csv_view(window, cx)))
             .on_action(cx.listener(|this, _: &ToggleLogTail, window, cx| this.toggle_log_tail(window, cx)))
             .on_action(cx.listener(|this, _: &ToggleSoftWrap, window, cx| this.toggle_soft_wrap(window, cx)))
+            .on_action(cx.listener(|this, _: &FormatDocument, window, cx| this.format_active_document(window, cx)))
             .on_action(cx.listener(|this, _: &FormatJson, window, cx| {
                 this.apply_document_transform(tr().menu_format_json, format_json_pretty, window, cx);
             }))

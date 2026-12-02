@@ -3,7 +3,7 @@
 
 #define MyAppName "闪墨 (Scribolt)"
 #define MyAppShortName "Scribolt"
-#define MyAppVersion "0.1.1"
+#define MyAppVersion "0.1.2"
 #define MyAppPublisher "Scribolt"
 #define MyAppExeName "scribolt.exe"
 #define MyAppProgId "Scribolt.Document"
@@ -46,7 +46,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 chinesesimplified.TaskDesktop=创建桌面快捷方式
 chinesesimplified.TaskContextMenu=添加到资源管理器右键菜单（“用闪墨 (Scribolt) 打开”）
-chinesesimplified.TaskFileAssoc=注册文件关联与 Windows 默认应用支持（文本 / 代码 / Markdown / Office / PDF / 图片）
+chinesesimplified.TaskFileAssoc=在 Windows「打开方式 / 默认应用」中注册闪墨（仅注册，不修改系统默认打开方式）
 chinesesimplified.TaskAddToPath=添加到 PATH 环境变量（可在命令行运行 scribolt）
 chinesesimplified.ContextMenuLabel=用闪墨 (Scribolt) 打开
 chinesesimplified.LaunchAfterInstall=立即启动 闪墨 (Scribolt)
@@ -54,7 +54,7 @@ chinesesimplified.GroupAdditional=附加功能：
 
 english.TaskDesktop=Create a desktop shortcut
 english.TaskContextMenu=Add "Open with Scribolt" to Explorer context menu
-english.TaskFileAssoc=Register file associations & Windows Default Apps support (Text / Code / Markdown / Office / PDF / Images)
+english.TaskFileAssoc=Register Scribolt in Windows "Open With / Default Apps" (register only, keeps current defaults)
 english.TaskAddToPath=Add to PATH (run `scribolt` from terminal)
 english.ContextMenuLabel=Open with Scribolt
 english.LaunchAfterInstall=Launch Scribolt
@@ -103,9 +103,9 @@ Root: HKA; Subkey: "Software\Scribolt\Capabilities"; ValueType: string; ValueNam
 Root: HKA; Subkey: "Software\Scribolt\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "闪墨 · AI 原生文本编辑器 — 极速编辑，让每一行文字拥有智能。"; Tasks: fileassoc
 Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Scribolt"; ValueData: "Software\Scribolt\Capabilities"; Tasks: fileassoc; Flags: uninsdeletevalue
 
-; 5. 批量注册支持的 65+ 常见文件扩展名（OpenWithProgids + Capabilities\FileAssociations）
+; 5. 仅在 Applications\SupportedTypes 与 Capabilities\FileAssociations 中注册支持的格式
+;    （不写入扩展名的默认 ProgID 或 OpenWithProgids，绝不篡改系统当前默认打开方式）
 #define RegExt(str Ext) \
-  "Root: HKA; Subkey: ""Software\Classes\" + Ext + "\OpenWithProgids""; ValueType: string; ValueName: """ + MyAppProgId + """; ValueData: """"; Tasks: fileassoc; Flags: uninsdeletevalue" + NewLine + \
   "Root: HKA; Subkey: ""Software\Scribolt\Capabilities\FileAssociations""; ValueType: string; ValueName: """ + Ext + """; ValueData: """ + MyAppProgId + """; Tasks: fileassoc; Flags: uninsdeletevalue" + NewLine + \
   "Root: HKA; Subkey: ""Software\Classes\Applications\" + MyAppExeName + "\SupportedTypes""; ValueType: string; ValueName: """ + Ext + """; ValueData: """"; Tasks: fileassoc; Flags: uninsdeletevalue"
 

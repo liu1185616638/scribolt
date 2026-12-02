@@ -156,6 +156,7 @@ pub struct Strings {
     pub menu_find: &'static str,
     pub menu_find_replace: &'static str,
     pub menu_jump_to_line: &'static str,
+    pub menu_format_doc: &'static str,
     pub menu_format_json: &'static str,
     pub menu_minify_json: &'static str,
     pub menu_trim_whitespace: &'static str,
@@ -197,6 +198,7 @@ pub struct Strings {
     pub ctx_ai_inline: &'static str,
     pub ctx_ai_panel: &'static str,
     pub ctx_select_all: &'static str,
+    pub ctx_format_doc: &'static str,
     pub ctx_reveal_in_fm: &'static str,
 
     // AI Panel Starter Prompts & Redesigned Sidebar
@@ -320,6 +322,7 @@ pub struct Strings {
     pub pal_cmd_close_tab: &'static str,
     pub pal_cmd_find_replace: &'static str,
     pub pal_cmd_jump_line: &'static str,
+    pub pal_cmd_format_doc: &'static str,
     pub pal_cmd_format_json: &'static str,
     pub pal_cmd_minify_json: &'static str,
     pub pal_cmd_trim_ws: &'static str,
@@ -443,6 +446,7 @@ pub static ZH_CN: Strings = Strings {
     menu_find: "查找 (Ctrl+F)",
     menu_find_replace: "替换 (Ctrl+H)",
     menu_jump_to_line: "跳转到行...",
+    menu_format_doc: "格式化代码 / 文档 (Shift+Alt+F)",
     menu_format_json: "JSON 格式化（美化）",
     menu_minify_json: "JSON 压缩",
     menu_trim_whitespace: "清除行尾空白",
@@ -484,6 +488,7 @@ pub static ZH_CN: Strings = Strings {
     ctx_ai_inline: "✦ AI 编辑侧边栏 (Ctrl+K)",
     ctx_ai_panel: "✦ AI 编辑侧边栏 (Ctrl+K)",
     ctx_select_all: "全选",
+    ctx_format_doc: "格式化文档 (Shift+Alt+F)",
     ctx_reveal_in_fm: "在文件管理器中显示",
 
     // AI Panel Starter Prompts & Redesigned Sidebar
@@ -607,6 +612,7 @@ pub static ZH_CN: Strings = Strings {
     pal_cmd_close_tab: "文件: 关闭当前标签页",
     pal_cmd_find_replace: "编辑: 查找与替换",
     pal_cmd_jump_line: "编辑: 跳转到行...",
+    pal_cmd_format_doc: "格式化: 格式化当前代码 / 文档",
     pal_cmd_format_json: "格式化: 美化 JSON",
     pal_cmd_minify_json: "格式化: 压缩 JSON",
     pal_cmd_trim_ws: "格式化: 清除行尾空白",
@@ -730,6 +736,7 @@ pub static EN_US: Strings = Strings {
     menu_find: "Find (Ctrl+F)",
     menu_find_replace: "Replace (Ctrl+H)",
     menu_jump_to_line: "Jump to Line...",
+    menu_format_doc: "Format Document (Shift+Alt+F)",
     menu_format_json: "Format JSON (Pretty)",
     menu_minify_json: "Minify JSON",
     menu_trim_whitespace: "Trim Trailing Whitespace",
@@ -771,6 +778,7 @@ pub static EN_US: Strings = Strings {
     ctx_ai_inline: "✦ AI Edit Sidebar (Ctrl+K)",
     ctx_ai_panel: "✦ AI Edit Sidebar (Ctrl+K)",
     ctx_select_all: "Select All",
+    ctx_format_doc: "Format Document (Shift+Alt+F)",
     ctx_reveal_in_fm: "Reveal in File Manager",
 
     // AI Panel Starter Prompts & Redesigned Sidebar
@@ -894,6 +902,7 @@ pub static EN_US: Strings = Strings {
     pal_cmd_close_tab: "File: Close Tab",
     pal_cmd_find_replace: "Edit: Find & Replace",
     pal_cmd_jump_line: "Edit: Jump to Line...",
+    pal_cmd_format_doc: "Format: Format Active Code / Document",
     pal_cmd_format_json: "Format: Pretty-Print JSON",
     pal_cmd_minify_json: "Format: Minify JSON",
     pal_cmd_trim_ws: "Format: Trim Trailing Whitespace",

@@ -25,6 +25,7 @@ actions!(
         ToggleCsvView,
         ToggleLogTail,
         ToggleSoftWrap,
+        FormatDocument,
         FormatJson,
         MinifyJson,
         TrimWhitespace,
@@ -60,6 +61,7 @@ pub fn register_keybindings(cx: &mut App) {
         KeyBinding::new("cmd-shift-p", ToggleCommandPalette, Some(SCOPED_CONTEXT)),
         KeyBinding::new("cmd-shift-t", ToggleThemeMode, Some(SCOPED_CONTEXT)),
         KeyBinding::new("cmd-shift-m", ToggleMarkdownPreview, Some(SCOPED_CONTEXT)),
+        KeyBinding::new("shift-alt-f", FormatDocument, Some(SCOPED_CONTEXT)),
         KeyBinding::new("cmd-,", OpenSettings, Some(SCOPED_CONTEXT)),
         KeyBinding::new("cmd-q", QuitApp, None),
     ];
@@ -81,6 +83,7 @@ pub fn register_keybindings(cx: &mut App) {
         KeyBinding::new("ctrl-shift-p", ToggleCommandPalette, Some(SCOPED_CONTEXT)),
         KeyBinding::new("ctrl-shift-t", ToggleThemeMode, Some(SCOPED_CONTEXT)),
         KeyBinding::new("ctrl-shift-m", ToggleMarkdownPreview, Some(SCOPED_CONTEXT)),
+        KeyBinding::new("shift-alt-f", FormatDocument, Some(SCOPED_CONTEXT)),
         KeyBinding::new("ctrl-,", OpenSettings, Some(SCOPED_CONTEXT)),
         KeyBinding::new("ctrl-q", QuitApp, None),
     ];
@@ -126,6 +129,7 @@ pub fn build_menus() -> Vec<Menu> {
                 MenuItem::action(s.menu_find_replace, FindAndReplace),
                 MenuItem::action(s.menu_jump_to_line, JumpToLine),
                 MenuItem::separator(),
+                MenuItem::action(s.menu_format_doc, FormatDocument),
                 MenuItem::action(s.menu_format_json, FormatJson),
                 MenuItem::action(s.menu_minify_json, MinifyJson),
                 MenuItem::action(s.menu_trim_whitespace, TrimWhitespace),

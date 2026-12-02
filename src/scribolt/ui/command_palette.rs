@@ -38,6 +38,7 @@ pub enum PaletteAction {
     ToggleCsvView,
     ToggleLogTail,
     ToggleSoftWrap,
+    FormatDocument,
     FormatJson,
     MinifyJson,
     TrimWhitespace,
@@ -146,6 +147,11 @@ impl CommandPalette {
                         label: s.pal_cmd_jump_line.into(),
                         shortcut: Some("Ctrl+G"),
                         action: PaletteAction::JumpToLine,
+                    },
+                    PaletteEntry {
+                        label: s.pal_cmd_format_doc.into(),
+                        shortcut: Some("Shift+Alt+F"),
+                        action: PaletteAction::FormatDocument,
                     },
                     PaletteEntry {
                         label: s.pal_cmd_format_json.into(),

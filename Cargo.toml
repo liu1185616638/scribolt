@@ -1,6 +1,6 @@
 [package]
 name = "scribolt"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "闪墨 (Scribolt) · AI 原生文本编辑器 — 极速编辑，让每一行文字拥有智能。"
 repository = "https://github.com/liu1185616638/scribolt"
