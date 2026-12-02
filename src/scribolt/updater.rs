@@ -186,8 +186,9 @@ pub fn check_latest_release() -> anyhow::Result<UpdateCheckResult> {
     parse_release_payload(&text, CURRENT_VERSION)
 }
 
-/// Download a release installer asset into `%TEMP%\Scribolt-Updates\` and launch it.
-pub fn download_and_launch_installer(asset: &ReleaseAsset) -> anyhow::Result<PathBuf> {
+/// Download a release installer asset into `%TEMP%\Scribolt-Updates\` without launching it yet.
+/// Reuses an already-downloaded file when its exact byte size matches the release asset.
+pub fn download_installer(asset: &ReleaseAsset) -> anyhow::Result<PathBuf> {
     let safe_name: String = asset
         .name
         .chars()
@@ -208,6 +209,16 @@ pub fn download_and_launch_installer(asset: &ReleaseAsset) -> anyhow::Result<Pat
     let updates_dir = std::env::temp_dir().join("Scribolt-Updates");
     fs::create_dir_all(&updates_dir)?;
     let dest = updates_dir.join(&file_name);
+
+    // Reuse cached installer if already completely downloaded
+    if asset.size > 0 {
+        if let Ok(meta) = fs::metadata(&dest) {
+            if meta.is_file() && meta.len() == asset.size {
+                return Ok(dest);
+            }
+        }
+    }
+
     let tmp = updates_dir.join(format!("{file_name}.part"));
 
     let agent = build_http_agent(300);
@@ -232,16 +243,31 @@ pub fn download_and_launch_installer(asset: &ReleaseAsset) -> anyhow::Result<Pat
     }
     fs::rename(&tmp, &dest)?;
 
+    Ok(dest)
+}
+
+/// Launch a downloaded Inno Setup installer in silent-upgrade mode:
+/// reuses all previous install settings (directory, shortcuts, registry tasks),
+/// closes any lingering process cleanly, shows only a compact progress bar,
+/// and automatically relaunches Scribolt once finished.
+pub fn launch_silent_upgrade(installer_path: &std::path::Path) -> anyhow::Result<()> {
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new(&dest).spawn()?;
+        std::process::Command::new(installer_path)
+            .args([
+                "/SILENT",
+                "/CLOSEAPPLICATIONS",
+                "/NORESTART",
+                "/SP-",
+                "/relaunch=1",
+            ])
+            .spawn()?;
     }
     #[cfg(not(target_os = "windows"))]
     {
-        open::that(&dest)?;
+        open::that(installer_path)?;
     }
-
-    Ok(dest)
+    Ok(())
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 
 #define MyAppName "闪墨 (Scribolt)"
 #define MyAppShortName "Scribolt"
-#define MyAppVersion "0.1.3"
+#define MyAppVersion "0.1.4"
 #define MyAppPublisher "Scribolt"
 #define MyAppExeName "scribolt.exe"
 #define MyAppProgId "Scribolt.Document"
@@ -35,9 +35,16 @@ SolidCompression=yes
 WizardStyle=modern
 ChangesAssociations=yes
 ChangesEnvironment=yes
-CloseApplications=yes
+CloseApplications=force
 RestartApplications=no
 ShowLanguageDialog=auto
+UsePreviousAppDir=yes
+UsePreviousGroup=yes
+UsePreviousTasks=yes
+UsePreviousLanguage=yes
+UsePreviousPrivileges=yes
+DisableDirPage=auto
+DisableProgramGroupPage=auto
 
 [Languages]
 Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl,Languages\ChineseSimplified.isl"
@@ -51,6 +58,9 @@ chinesesimplified.TaskAddToPath=添加到 PATH 环境变量（可在命令行运
 chinesesimplified.ContextMenuLabel=用闪墨 (Scribolt) 打开
 chinesesimplified.LaunchAfterInstall=立即启动 闪墨 (Scribolt)
 chinesesimplified.GroupAdditional=附加功能：
+chinesesimplified.UpgradePromptTitle=确认关闭并更新 闪墨 (Scribolt)
+chinesesimplified.UpgradePromptBody=检测到您已安装 闪墨 (Scribolt)，将沿用之前的安装路径与选项配置，自动关闭旧版本并完成升级。
+chinesesimplified.UpgradeButton=关闭并更新(&U)
 
 english.TaskDesktop=Create a desktop shortcut
 english.TaskContextMenu=Add "Open with Scribolt" to Explorer context menu
@@ -59,6 +69,9 @@ english.TaskAddToPath=Add to PATH (run `scribolt` from terminal)
 english.ContextMenuLabel=Open with Scribolt
 english.LaunchAfterInstall=Launch Scribolt
 english.GroupAdditional=Additional integration:
+english.UpgradePromptTitle=Close & Update Scribolt
+english.UpgradePromptBody=An existing Scribolt installation was detected. This update will reuse your previous settings, close Scribolt if running, and upgrade automatically.
+english.UpgradeButton=Close & Update(&U)
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:TaskDesktop}"; GroupDescription: "{cm:GroupAdditional}"
@@ -78,6 +91,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchAfterInstall}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent; Check: ShouldRelaunchAfterSilentUpdate
 
 [Registry]
 ; 1. App Paths: 允许 Win+R 直接输入 scribolt 启动
@@ -192,6 +206,43 @@ Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueNa
 #emit RegExt(".tiff")
 
 [Code]
+const
+  MyUninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{B47E6B7D-8E5D-4C6B-9B31-51E2E8D64A90}_is1';
+
+function IsUpgrade(): Boolean;
+begin
+  Result :=
+    RegKeyExists(HKEY_CURRENT_USER, MyUninstallKey) or
+    RegKeyExists(HKEY_LOCAL_MACHINE, MyUninstallKey);
+end;
+
+function ShouldRelaunchAfterSilentUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := False;
+  // On upgrade, reuse previous install dir, start menu group, and tasks automatically
+  // without nagging the user to re-pick desktop shortcut / context menu / PATH checkboxes.
+  if IsUpgrade() then
+  begin
+    if (PageID = wpSelectDir) or (PageID = wpSelectProgramGroup) or (PageID = wpSelectTasks) then
+      Result := True;
+  end;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if IsUpgrade() and (CurPageID = wpReady) then
+  begin
+    WizardForm.PageNameLabel.Caption := ExpandConstant('{cm:UpgradePromptTitle}');
+    WizardForm.ReadyLabel.Caption := ExpandConstant('{cm:UpgradePromptBody}');
+    WizardForm.NextButton.Caption := ExpandConstant('{cm:UpgradeButton}');
+  end;
+end;
+
 function EnvRootKey: Integer;
 begin
   if IsAdminInstallMode then

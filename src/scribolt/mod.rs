@@ -1294,6 +1294,7 @@ impl Scribolt {
 
     fn download_and_install_update(
         &mut self,
+        target_version: String,
         asset: ReleaseAsset,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1305,20 +1306,21 @@ impl Scribolt {
             ),
             cx,
         );
-        cx.spawn_in(window, async move |_view, window| {
+        cx.spawn_in(window, async move |view, window| {
             let result = window
                 .background_executor()
-                .spawn(async move { updater::download_and_launch_installer(&asset) })
+                .spawn(async move { updater::download_installer(&asset) })
                 .await;
             let _ = window.update(|window, cx| match result {
-                Ok(_) => {
-                    window.push_notification(
-                        (
-                            NotificationType::Success,
-                            SharedString::from(tr().update_launched),
-                        ),
-                        cx,
-                    );
+                Ok(installer_path) => {
+                    let _ = view.update(cx, |this, cx| {
+                        this.open_confirm_close_update_dialog(
+                            target_version,
+                            installer_path,
+                            window,
+                            cx,
+                        );
+                    });
                 }
                 Err(err) => {
                     window.push_notification(
@@ -1335,6 +1337,135 @@ impl Scribolt {
             });
         })
         .detach();
+    }
+
+    fn open_confirm_close_update_dialog(
+        &self,
+        target_version: String,
+        installer_path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let s = tr();
+        let view = cx.entity();
+        window.open_dialog(cx, move |dialog, _, _| {
+            let version = target_version.clone();
+            let path = installer_path.clone();
+            let view = view.clone();
+            dialog
+                .title(s.update_ready_title)
+                .w(px(420.0))
+                .content(move |content, _, cx| {
+                    let fg = cx.theme().foreground;
+                    let muted = cx.theme().muted_foreground;
+                    let primary = cx.theme().primary;
+                    let path_for_launch = path.clone();
+                    let view_for_close = view.clone();
+
+                    content.child(
+                        v_flex()
+                            .w_full()
+                            .gap_3()
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .items_center()
+                                    .gap_3()
+                                    .child(
+                                        div()
+                                            .w(px(40.0))
+                                            .h(px(40.0))
+                                            .rounded_xl()
+                                            .overflow_hidden()
+                                            .flex_shrink_0()
+                                            .child(img("icon.png").w(px(40.0)).h(px(40.0))),
+                                    )
+                                    .child(
+                                        v_flex()
+                                            .gap_1()
+                                            .child(
+                                                div()
+                                                    .text_sm()
+                                                    .font_semibold()
+                                                    .text_color(fg)
+                                                    .child(s.update_ready_title),
+                                            )
+                                            .child(
+                                                h_flex()
+                                                    .items_center()
+                                                    .gap_1p5()
+                                                    .text_xs()
+                                                    .text_color(muted)
+                                                    .child(format!("v{CURRENT_VERSION}"))
+                                                    .child("→")
+                                                    .child(
+                                                        div()
+                                                            .px_1p5()
+                                                            .py(px(1.0))
+                                                            .rounded_full()
+                                                            .bg(primary.opacity(0.15))
+                                                            .text_color(primary)
+                                                            .font_semibold()
+                                                            .child(format!("v{version}")),
+                                                    ),
+                                            ),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(muted)
+                                    .child(s.update_ready_desc),
+                            )
+                            .child(
+                                h_flex()
+                                    .w_full()
+                                    .pt_2()
+                                    .justify_end()
+                                    .gap_2()
+                                    .child(
+                                        Button::new("update-confirm-later")
+                                            .label(s.update_later)
+                                            .small()
+                                            .ghost()
+                                            .on_click(|_, window, cx| window.close_dialog(cx)),
+                                    )
+                                    .child(
+                                        Button::new("update-confirm-close-now")
+                                            .icon(Icon::new(IconName::RefreshCw).size(px(12.0)))
+                                            .label(s.update_close_and_install)
+                                            .small()
+                                            .primary()
+                                            .on_click(move |_, window, cx| {
+                                                window.close_dialog(cx);
+                                                let _ = view_for_close
+                                                    .read(cx)
+                                                    .on_window_close(cx);
+                                                match updater::launch_silent_upgrade(
+                                                    &path_for_launch,
+                                                ) {
+                                                    Ok(()) => {
+                                                        cx.quit();
+                                                    }
+                                                    Err(err) => {
+                                                        window.push_notification(
+                                                            (
+                                                                NotificationType::Error,
+                                                                SharedString::from(format!(
+                                                                    "{}: {err}",
+                                                                    tr().update_launch_failed
+                                                                )),
+                                                            ),
+                                                            cx,
+                                                        );
+                                                    }
+                                                }
+                                            }),
+                                    ),
+                            ),
+                    )
+                })
+        });
     }
 
     fn open_update_available_dialog(
@@ -1388,6 +1519,7 @@ impl Scribolt {
                     );
 
                     if let Some(asset) = installer_asset {
+                        let target_ver = info.version.clone();
                         footer = footer.child(
                             Button::new("update-download-install")
                                 .icon(Icon::new(IconName::Download).size(px(12.0)))
@@ -1397,8 +1529,14 @@ impl Scribolt {
                                 .on_click(move |_, window, cx| {
                                     window.close_dialog(cx);
                                     let asset_clone = asset.clone();
+                                    let ver_clone = target_ver.clone();
                                     view_for_dl.update(cx, |this, cx| {
-                                        this.download_and_install_update(asset_clone, window, cx);
+                                        this.download_and_install_update(
+                                            ver_clone,
+                                            asset_clone,
+                                            window,
+                                            cx,
+                                        );
                                     });
                                 }),
                         );
