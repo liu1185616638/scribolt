@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B2638"/>
+      <stop offset="100%" stop-color="#141C2B"/>
+    </linearGradient>
+    <linearGradient id="bolt-grad" x1="20%" y1="15%" x2="80%" y2="85%">
+      <stop offset="0%" stop-color="#7DD3FC"/>
+      <stop offset="50%" stop-color="#85B3FF"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="508" height="508" rx="118" ry="118" fill="url(#bg-grad)"/>
+  <path d="M 142 112 L 366 112 L 282 224 L 396 224 L 158 426 L 224 274 L 114 274 Z" fill="url(#bolt-grad)"/>
+</svg>

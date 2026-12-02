@@ -1,0 +1,3 @@
+[env]
+# Increase stack size for proc-macro threads
+RUST_MIN_STACK = "16777216"
